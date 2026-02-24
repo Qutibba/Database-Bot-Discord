@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Discord CDN — مثال الاستخدام</title>
+  <script src="cdn-sdk.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #1a1a2e; color: #eee; padding: 2rem; }
+    h1 { color: #7289da; margin-bottom: 1rem; }
+    h2 { color: #99aab5; margin: 2rem 0 1rem; font-size: 1rem; text-transform: uppercase; letter-spacing: 1px; }
+    .card { background: #16213e; border-radius: 12px; padding: 1.5rem; margin-bottom: 1rem; border: 1px solid #2c2f3a; }
+    input, button { padding: .6rem 1rem; border-radius: 8px; border: none; font-size: .95rem; }
+    input { background: #0f3460; color: #fff; width: 200px; }
+    button { background: #7289da; color: #fff; cursor: pointer; margin-right: .5rem; transition: .2s; }
+    button:hover { background: #5b6eae; }
+    .result { margin-top: 1rem; background: #0f0f1a; border-radius: 8px; padding: 1rem;
+              font-family: monospace; font-size: .85rem; white-space: pre-wrap; word-break: break-all;
+              border-left: 3px solid #7289da; max-height: 300px; overflow-y: auto; }
+    .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1rem; }
+    .cdn-item { background: #0f3460; border-radius: 10px; overflow: hidden; }
+    .cdn-item img { width: 100%; height: 120px; object-fit: cover; display: block; }
+    .cdn-info { padding: .5rem; font-size: .8rem; }
+    .cdn-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cdn-size { color: #99aab5; font-size: .75rem; }
+    .cdn-cat  { background: #7289da; border-radius: 4px; padding: 1px 6px; font-size: .7rem; margin-right: 4px; }
+    .status { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+              background: #43b581; margin-right: .5rem; }
+    .status.offline { background: #f04747; }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    th { background: #0f3460; padding: .6rem 1rem; text-align: right; }
+    td { padding: .6rem 1rem; border-bottom: 1px solid #2c2f3a; }
+    a { color: #7289da; word-break: break-all; }
+    code { background: #0f3460; padding: 2px 6px; border-radius: 4px; font-family: monospace; }
+  </style>
+</head>
+<body>
+
+<h1>🔗 Discord CDN — مثال حي</h1>
+<p style="color:#99aab5; margin-bottom:1rem">استبدل <code>API_BASE_URL</code> بعنوان السيرفر الخاص بك</p>
+
+<!-- ── Config ─────────────────────────────────── -->
+<div class="card">
+  <strong>⚙️ الإعداد</strong>
+  <div style="margin-top:.8rem">
+    <input id="apiUrl" value="http://localhost:5000" placeholder="API URL" style="width:260px" />
+    <button onclick="initSDK()">اتصال</button>
+    <span id="statusDot" class="status offline" style="margin-right:.5rem"></span>
+    <span id="statusText" style="font-size:.85rem; color:#99aab5">غير متصل</span>
+  </div>
+</div>
+
+<!-- ── Get File ────────────────────────────────── -->
+<h2>📁 جلب ملف بالـ ID</h2>
+<div class="card">
+  <input id="fileId" placeholder="File ID (e.g. A1B2C3D4)" />
+  <button onclick="doGetFile()">جلب</button>
+  <button onclick="doGetUrl()">الرابط فقط</button>
+  <button onclick="doCopyUrl()">📋 نسخ الرابط</button>
+  <div id="fileResult" class="result" style="display:none"></div>
+</div>
+
+<!-- ── Search ─────────────────────────────────── -->
+<h2>🔍 بحث</h2>
+<div class="card">
+  <input id="searchQ" placeholder="اسم الملف، تاغ، فئة..." />
+  <button onclick="doSearch()">بحث</button>
+  <div id="searchResult" class="result" style="display:none"></div>
+</div>
+
+<!-- ── Gallery ────────────────────────────────── -->
+<h2>🖼️ معرض الصور</h2>
+<div class="card">
+  <button onclick="loadGallery()">تحميل الصور</button>
+  <input id="galCategory" placeholder="فلتر بالفئة (اختياري)" style="margin-right:.5rem" />
+  <div id="imageGallery" class="gallery" style="margin-top:1rem"></div>
+</div>
+
+<!-- ── Files Table ────────────────────────────── -->
+<h2>📋 جميع الملفات</h2>
+<div class="card">
+  <button onclick="loadTable()">تحميل الملفات</button>
+  <div style="overflow-x:auto; margin-top:1rem">
+    <table id="filesTable" style="display:none">
+      <thead><tr><th>الاسم</th><th>النوع</th><th>الحجم</th><th>الفئة</th><th>الرابط</th></tr></thead>
+      <tbody id="filesBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ── Stats ──────────────────────────────────── -->
+<h2>📊 الإحصائيات</h2>
+<div class="card">
+  <button onclick="loadStats()">عرض الإحصائيات</button>
+  <div id="statsResult" class="result" style="display:none"></div>
+</div>
+
+<!-- ── Proxy Example ──────────────────────────── -->
+<h2>🔄 مثال Proxy</h2>
+<div class="card">
+  <p style="color:#99aab5; margin-bottom:.8rem; font-size:.9rem">
+    عرض صورة عبر البروكسي (يتجاوز CORS ويخدم الملف من سيرفرك)
+  </p>
+  <input id="proxyId" placeholder="File ID للصورة" />
+  <button onclick="doProxy()">عرض عبر بروكسي</button>
+  <div id="proxyResult" style="margin-top:1rem"></div>
+</div>
+
+<script>
+let cdn = null;
+
+async function initSDK() {
+  const url = document.getElementById("apiUrl").value;
+  cdn = new DiscordCDN(url);
+
+  const online = await cdn.isOnline();
+  const dot  = document.getElementById("statusDot");
+  const text = document.getElementById("statusText");
+
+  if (online) {
+    dot.className  = "status";
+    text.textContent = "✅ متصل";
+    text.style.color = "#43b581";
+  } else {
+    dot.className  = "status offline";
+    text.textContent = "❌ غير متصل — تأكد من تشغيل api_server.py";
+    text.style.color = "#f04747";
+  }
+}
+
+function show(id, content) {
+  const el = document.getElementById(id);
+  el.style.display = "block";
+  el.textContent = typeof content === "string" ? content : JSON.stringify(content, null, 2);
+}
+
+async function doGetFile() {
+  if (!cdn) return alert("اضغط 'اتصال' أولاً");
+  const id = document.getElementById("fileId").value.trim();
+  try {
+    const file = await cdn.getFile(id);
+    show("fileResult", file);
+  } catch (e) { show("fileResult", `❌ ${e.message}`); }
+}
+
+async function doGetUrl() {
+  if (!cdn) return alert("اضغط 'اتصال' أولاً");
+  const id = document.getElementById("fileId").value.trim();
+  try {
+    const url = await cdn.getUrl(id);
+    show("fileResult", `🔗 الرابط المباشر:\n${url}`);
+  } catch (e) { show("fileResult", `❌ ${e.message}`); }
+}
+
+async function doCopyUrl() {
+  if (!cdn) return alert("اضغط 'اتصال' أولاً");
+  const id = document.getElementById("fileId").value.trim();
+  try {
+    const url = await cdn.getUrl(id);
+    await navigator.clipboard.writeText(url);
+    show("fileResult", `✅ تم نسخ الرابط:\n${url}`);
+  } catch (e) { show("fileResult", `❌ ${e.message}`); }
+}
+
+async function doSearch() {
+  if (!cdn) return alert("اضغط 'اتصال' أولاً");
+  const q = document.getElementById("searchQ").value.trim();
+  try {
+    const results = await cdn.search(q);
+    show("searchResult", results.length === 0 ? "لا توجد نتائج" : results);
+  } catch (e) { show("searchResult", `❌ ${e.message}`); }
+}
+
+async function loadGallery() {
+  if (!cdn) return alert("اضغط 'اتصال' أولاً");
+  const cat = document.getElementById("galCategory").value.trim() || undefined;
+  try {
+    const container = document.getElementById("imageGallery");
+    container.innerHTML = "<p style='color:#99aab5'>جارٍ التحميل...</p>";
+    await cdn.renderGallery(container, { category: cat, limit: 20 });
+    if (!container.innerHTML.includes("cdn-item"))
+      container.innerHTML = "<p style='color:#99aab5'>لا توجد صور مخزنة بعد.</p>";
+  } catch (e) {
+    document.getElementById("imageGallery").innerHTML = `<p style='color:#f04747'>❌ ${e.message}</p>`;
+  }
+}
+
+async function loadTable() {
+  if (!cdn) return alert("اضغط 'اتصال' أولاً");
+  try {
+    const { files } = await cdn.listFiles({ limit: 50 });
+    const tbody = document.getElementById("filesBody");
+    tbody.innerHTML = files.map(f => `
+      <tr>
+        <td>${f.name || "—"}</td>
+        <td>${f.type || "—"}</td>
+        <td>${f.size_human}</td>
+        <td>${f.category ? `<code>${f.category}</code>` : "—"}</td>
+        <td><a href="${f.url}" target="_blank">🔗 فتح</a></td>
+      </tr>
+    `).join("");
+    document.getElementById("filesTable").style.display = files.length ? "table" : "none";
+    if (!files.length) show("filesBody", "لا توجد ملفات");
+  } catch (e) { alert(`❌ ${e.message}`); }
+}
+
+async function loadStats() {
+  if (!cdn) return alert("اضغط 'اتصال' أولاً");
+  try {
+    const stats = await cdn.getStats();
+    show("statsResult", stats);
+  } catch (e) { show("statsResult", `❌ ${e.message}`); }
+}
+
+function doProxy() {
+  if (!cdn) return alert("اضغط 'اتصال' أولاً");
+  const id  = document.getElementById("proxyId").value.trim();
+  const url = cdn.proxyUrl(id);
+  const div = document.getElementById("proxyResult");
+  div.innerHTML = `
+    <p style="font-size:.8rem; color:#99aab5; margin-bottom:.5rem">🔄 Proxy URL: <code>${url}</code></p>
+    <img src="${url}" alt="Proxy Image"
+         style="max-width:300px; border-radius:8px; border:2px solid #7289da"
+         onerror="this.style.display='none'; this.nextSibling.style.display='block'" />
+    <p style="display:none; color:#f04747">❌ تعذر تحميل الصورة — تأكد من ID الصحيح</p>
+  `;
+}
+
+// Auto-init on load
+window.addEventListener("load", initSDK);
+</script>
+
+</body>
+</html>
